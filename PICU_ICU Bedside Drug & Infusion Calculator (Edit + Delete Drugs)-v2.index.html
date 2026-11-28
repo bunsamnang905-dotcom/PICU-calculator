@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PICU/ICU Bedside Infusion Calculator (1 mL/h Rule) | គណនាថ្នាំ SEIV</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Khmer:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      font-family: 'Noto Sans Khmer', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      font-family: 'Noto Sans Khmer', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 pb-16">
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center shrink-0">
+          <!-- Syringe Pump SVG Icon -->
+          <svg class="w-6 h-6 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 3l2 2m-2-2l-8 8m10-6l-2 2m-8 4l-5 5m0 0l-2 4 4-2m-2-2l7-7m2-2l2 2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="app-title" class="text-base sm:text-lg font-extrabold tracking-tight truncate">
+              PICU/ICU Bedside SEIV Calculator
+            </h1>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              1 mL/h Rule
+            </span>
+          </div>
+          <p id="app-subtitle" class="text-xs text-slate-300 truncate">
+            គណនាបរិមាណទឹកសរុបជាមួយថ្នាំ (mL) ដោយរក្សាល្បឿន 1 mL/h ជានិច្ច
+          </p>
+        </div>
+      </div>
+
+      <!-- Top Utility Buttons -->
+      <div class="flex items-center gap-2">
+        <button
+          id="btn-lang-toggle"
+          type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-bold border border-slate-700 transition cursor-pointer"
+        >
+          ខ្មែរ / EN
+        </button>
+        <button
+          id="btn-install-scroll"
+          type="button"
+          class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+        >
+          <span id="lbl-install-nav">ដំឡើង App (APK/iOS)</span>
+        </button>
+        <button
+          id="btn-reset-all"
+          type="button"
+          class="px-3 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 text-rose-200 text-xs sm:text-sm font-bold border border-rose-800/70 transition cursor-pointer"
+          title="Reset to defaults"
+        >
+          <span id="lbl-reset-nav">កំណត់ដើម</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Wrapper -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
+    <!-- Toast Notification Banner (Non-blocking alternative to alert) -->
+    <div
+      id="toast-banner"
+      class="hidden rounded-xl bg-slate-900 text-white border border-cyan-500/50 px-4 py-3 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 shadow-lg"
+      role="status"
+    >
+      <span id="toast-text"></span>
+      <button id="btn-toast-close" type="button" class="text-slate-300 hover:text-white font-bold px-2 py-0.5 rounded-lg cursor-pointer">✕</button>
+    </div>
+
+    <!-- Patient Weight Bar (Always at top so changing kg recalculates instantly) -->
+    <section class="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <div class="md:col-span-5">
+          <label for="input-weight-kg" id="lbl-weight-title" class="block text-sm font-extrabold text-slate-900">
+            ទម្ងន់អ្នកជំងឺ (Patient Weight — kg)
+          </label>
+          <p id="lbl-weight-sub" class="text-xs text-slate-500 mb-2">
+            បញ្ចូលទម្ងន់ (kg) ដើម្បីគណនាដោយស្វ័យប្រវត្តិ
+          </p>
+          <div class="relative flex items-center">
+            <input
+              id="input-weight-kg"
+              type="number"
+              inputmode="decimal"
+              step="0.1"
+              min="0.3"
+              max="300"
+              value="10"
+              class="w-full rounded-xl border-2 border-cyan-600 bg-cyan-50/40 focus:bg-white focus:outline-none focus:ring-4 focus:ring-cyan-500/20 px-4 py-2.5 text-2xl font-black text-slate-900 tabular-nums"
+            />
+            <span class="absolute right-4 text-base font-extrabold text-slate-500 pointer-events-none">kg</span>
+          </div>
+        </div>
+
+        <div class="md:col-span-7">
+          <span id="lbl-quick-weight" class="block text-xs font-bold text-slate-500 mb-2">
+            ជ្រើសរើសទម្ងន់រហ័ស (Quick Weight Presets):
+          </span>
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            <button type="button" data-w="3.5" class="w-preset-btn py-2.5 rounded-xl bg-slate-100 hover:bg-cyan-100 text-slate-800 hover:text-cyan-950 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">3.5 kg</button>
+            <button type="button" data-w="4" class="w-preset-btn py-2.5 rounded-xl bg-slate-100 hover:bg-cyan-100 text-slate-800 hover:text-cyan-950 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">4 kg</button>
+            <button type="button" data-w="5" class="w-preset-btn py-2.5 rounded-xl bg-slate-100 hover:bg-cyan-100 text-slate-800 hover:text-cyan-950 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">5 kg</button>
+            <button type="button" data-w="10" class="w-preset-btn py-2.5 rounded-xl bg-slate-100 hover:bg-cyan-100 text-slate-800 hover:text-cyan-950 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">10 kg</button>
+            <button type="button" data-w="15" class="w-preset-btn py-2.5 rounded-xl bg-slate-100 hover:bg-cyan-100 text-slate-800 hover:text-cyan-950 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">15 kg</button>
+            <button type="button" data-w="20" class="w-preset-btn py-2.5 rounded-xl bg-slate-100 hover:bg-cyan-100 text-slate-800 hover:text-cyan-950 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">20 kg</button>
+            <button type="button" data-w="50" class="w-preset-btn py-2.5 rounded-xl bg-slate-100 hover:bg-cyan-100 text-slate-800 hover:text-cyan-950 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">50 kg</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Layout: Left = 4 Exact Steps, Right = High-Contrast Output Card -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- LEFT COLUMN: The 4 Requested Input Steps -->
+      <div class="lg:col-span-7 space-y-4">
+        <!-- STEP 1: ជ្រើសរើសប្រភេទថ្នាំ (Select Drug Type) -->
+        <section class="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-full bg-cyan-700 text-white text-xs font-black flex items-center justify-center shrink-0">1</span>
+              <div>
+                <h2 id="lbl-step1-title" class="text-sm sm:text-base font-extrabold text-slate-900">
+                  ជ្រើសរើសប្រភេទថ្នាំ (Select Drug Type)
+                </h2>
+                <p id="lbl-step1-sub" class="text-xs text-slate-500">
+                  ជ្រើសរើសពីបញ្ជីថ្នាំ ឬបន្ថែមឈ្មោះថ្នាំថ្មីរបស់អ្នក
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button
+                id="btn-open-edit-drug"
+                type="button"
+                class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+              >
+                ✏️ <span id="lbl-edit-drug">កែថ្នាំនេះ</span>
+              </button>
+              <button
+                id="btn-open-add-drug"
+                type="button"
+                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition cursor-pointer"
+              >
+                + <span id="lbl-add-drug">បន្ថែមថ្នាំថ្មី</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dropdown Select for Drug Type -->
+          <div>
+            <select
+              id="select-drug-type"
+              class="w-full rounded-xl border-2 border-slate-300 bg-slate-50 focus:bg-white focus:border-cyan-600 focus:outline-none px-3.5 py-3 text-sm sm:text-base font-extrabold text-slate-900 cursor-pointer"
+            >
+              <!-- Populated by JS -->
+            </select>
+          </div>
+
+          <!-- Quick Drug Pills for 1-Tap Switching -->
+          <div id="quick-drug-pills" class="flex flex-wrap gap-1.5 pt-0.5">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Collapsible Add / Edit Drug Form -->
+          <form id="form-add-drug" class="hidden rounded-xl bg-slate-50 border-2 border-cyan-500/40 p-3.5 space-y-3">
+            <input type="hidden" id="edit-drug-id" value="" />
+            <div class="flex items-center justify-between">
+              <span id="form-drug-mode-title" class="text-xs sm:text-sm font-extrabold text-slate-900">បន្ថែមប្រភេទថ្នាំថ្មី (Add Custom Drug)</span>
+              <button id="btn-close-add-drug" type="button" class="text-xs font-bold text-slate-500 hover:text-slate-900 cursor-pointer">បិទ ✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ឈ្មោះថ្នាំ (Drug Name)</label>
+                <input
+                  id="new-drug-name"
+                  type="text"
+                  placeholder="ឧ. Milrinone / Amiodarone / Salbutamol"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:border-cyan-600"
+                  required
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ឯកតាដូស (Default Dose Unit)</label>
+                <select
+                  id="new-drug-unit"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-bold focus:outline-none focus:border-cyan-600"
+                >
+                  <option value="mcg/kg/min">mcg/kg/min (microg/kg/min)</option>
+                  <option value="mcg/kg/h">mcg/kg/h (microg/kg/h)</option>
+                  <option value="mg/kg/h">mg/kg/h</option>
+                  <option value="mg/kg/min">mg/kg/min</option>
+                  <option value="mcg/min">mcg/min</option>
+                  <option value="mg/h">mg/h</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ដូសចាប់ផ្តើម (Default Dose)</label>
+                <input
+                  id="new-drug-dose"
+                  type="number"
+                  step="any"
+                  min="0.0001"
+                  value="0.1"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-bold tabular-nums focus:outline-none focus:border-cyan-600"
+                  required
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">បរិមាណ mg ថ្នាំសរុប (Total mg)</label>
+                <input
+                  id="new-drug-mg"
+                  type="number"
+                  step="any"
+                  min="0.01"
+                  value="10"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-bold tabular-nums focus:outline-none focus:border-cyan-600"
+                  required
+                />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1">Ref: កម្រិតយោង / ពិធីសារ (Ref: Per unit protocol)</label>
+                <input
+                  id="new-drug-ref"
+                  type="text"
+                  value="Per unit protocol"
+                  placeholder="Per unit protocol (ឧ. 0.5–5 mcg/kg/min)"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:border-cyan-600"
+                />
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button
+                id="btn-form-delete-drug"
+                type="button"
+                class="hidden px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold transition cursor-pointer"
+              >
+                🗑️ លុបថ្នាំនេះ (Delete)
+              </button>
+              <button
+                id="btn-form-submit-drug"
+                type="submit"
+                class="ml-auto px-4 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-white text-xs sm:text-sm font-extrabold transition cursor-pointer"
+              >
+                រក្សាទុកថ្នាំថ្មី (Save Drug)
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- STEP 2: ជ្រើសរើស Dose ថ្នាំ (microg/kg/min or mg/kg/h ...) -->
+        <section class="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-full bg-cyan-700 text-white text-xs font-black flex items-center justify-center shrink-0">2</span>
+              <div>
+                <h2 id="lbl-step2-title" class="text-sm sm:text-base font-extrabold text-slate-900">
+                  ជ្រើសរើស Dose ថ្នាំ (microg/kg/min ឬ mg/kg/h ...)
+                </h2>
+                <p id="lbl-step2-sub" class="text-xs text-slate-500">
+                  បញ្ចូលកម្រិតដូស និងជ្រើសរើសឯកតាដូសតាមវេជ្ជបញ្ជា
+                </p>
+              </div>
+            </div>
+            <span id="badge-dose-ref" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+              Ref: 0.05 – 0.5 mcg/kg/min
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+            <!-- Numeric Dose Input with +/- Buttons -->
+            <div class="sm:col-span-6 flex items-center gap-1.5">
+              <button
+                id="btn-dose-down"
+                type="button"
+                class="w-11 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-800 flex items-center justify-center shrink-0 cursor-pointer"
+                aria-label="Decrease Dose"
+              >
+                −
+              </button>
+              <input
+                id="input-dose-val"
+                type="number"
+                inputmode="decimal"
+                step="any"
+                min="0"
+                class="w-full h-12 rounded-xl border-2 border-slate-300 focus:border-cyan-600 focus:outline-none px-3 text-xl font-black text-slate-900 text-center tabular-nums"
+              />
+              <button
+                id="btn-dose-up"
+                type="button"
+                class="w-11 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-lg font-black text-slate-800 flex items-center justify-center shrink-0 cursor-pointer"
+                aria-label="Increase Dose"
+              >
+                +
+              </button>
+            </div>
+
+            <!-- Dose Unit Selector -->
+            <div class="sm:col-span-6">
+              <select
+                id="select-dose-unit"
+                class="w-full h-12 rounded-xl border-2 border-slate-300 bg-slate-50 focus:bg-white focus:border-cyan-600 focus:outline-none px-3.5 text-sm sm:text-base font-extrabold text-cyan-950 cursor-pointer"
+              >
+                <option value="mcg/kg/min">microg/kg/min (mcg/kg/min)</option>
+                <option value="mcg/kg/h">microg/kg/h (mcg/kg/h)</option>
+                <option value="mg/kg/h">mg/kg/h</option>
+                <option value="mg/kg/min">mg/kg/min</option>
+                <option value="mcg/min">microg/min (mcg/min)</option>
+                <option value="mg/h">mg/h</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Quick Dose Preset Buttons for Selected Drug -->
+          <div id="dose-preset-row" class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+
+        <!-- STEP 3: ជ្រើសរើសដាក់បរិមាណ mg ថ្នាំសរុប (Total Drug Amount in mg) -->
+        <section class="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-full bg-cyan-700 text-white text-xs font-black flex items-center justify-center shrink-0">3</span>
+              <div>
+                <h2 id="lbl-step3-title" class="text-sm sm:text-base font-extrabold text-slate-900">
+                  ជ្រើសរើសដាក់បរិមាណ mg ថ្នាំសរុប (Total Drug Amount in mg)
+                </h2>
+                <p id="lbl-step3-sub" class="text-xs text-slate-500">
+                  ចុចជ្រើសរើសចំនួន mg ថ្នាំដែលចង់ដាក់លាយ ឬវាយបញ្ចូលតម្លៃ mg ផ្ទាល់
+                </p>
+              </div>
+            </div>
+            <span id="badge-mg-to-mcg" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-900 border border-cyan-200 tabular-nums">
+              = 1,000 mcg
+            </span>
+          </div>
+
+          <!-- Preset mg Buttons -->
+          <div class="grid grid-cols-4 sm:grid-cols-6 gap-2" id="mg-preset-grid">
+            <button type="button" data-mg="1" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">1 mg</button>
+            <button type="button" data-mg="2" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">2 mg</button>
+            <button type="button" data-mg="3" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">3 mg</button>
+            <button type="button" data-mg="4" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">4 mg</button>
+            <button type="button" data-mg="5" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">5 mg</button>
+            <button type="button" data-mg="10" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">10 mg</button>
+            <button type="button" data-mg="20" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">20 mg</button>
+            <button type="button" data-mg="25" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">25 mg</button>
+            <button type="button" data-mg="50" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">50 mg</button>
+            <button type="button" data-mg="100" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">100 mg</button>
+            <button type="button" data-mg="200" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">200 mg</button>
+            <button type="button" data-mg="250" class="mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer">250 mg</button>
+          </div>
+
+          <!-- Custom Total mg Input & Optional Stock Vial Strength -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label for="input-total-mg" class="block text-xs font-extrabold text-slate-700 mb-1">
+                បរិមាណថ្នាំសរុប (Total Drug mg)
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  id="input-total-mg"
+                  type="number"
+                  inputmode="decimal"
+                  step="any"
+                  min="0.001"
+                  class="w-full h-12 rounded-xl border-2 border-cyan-600 bg-cyan-50/30 focus:bg-white focus:outline-none px-3.5 text-xl font-black text-slate-900 tabular-nums"
+                />
+                <span class="absolute right-3.5 text-sm font-extrabold text-slate-500 pointer-events-none">mg</span>
+              </div>
+            </div>
+
+            <div>
+              <label for="input-stock-conc" class="block text-xs font-extrabold text-slate-700 mb-1">
+                កំហាប់អំពូលថ្នាំដើម (Stock Ampoule mg/mL)
+              </label>
+              <div class="relative flex items-center">
+                <input
+                  id="input-stock-conc"
+                  type="number"
+                  inputmode="decimal"
+                  step="any"
+                  min="0.001"
+                  placeholder="ឧ. 1 ឬ 10"
+                  class="w-full h-12 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-cyan-600 focus:outline-none px-3.5 text-base font-extrabold text-slate-900 tabular-nums"
+                />
+                <span class="absolute right-3 text-xs font-bold text-slate-500 pointer-events-none">mg/mL</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 4: រក្សាល្បឿន 1 mL/h ជានិច្ច (Keep Rate = 1 mL/h Always) -->
+        <section class="rounded-2xl bg-emerald-50/90 border-2 border-emerald-400 p-4 sm:p-5 shadow-xs space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-full bg-emerald-700 text-white text-xs font-black flex items-center justify-center shrink-0">4</span>
+              <div>
+                <h2 id="lbl-step4-title" class="text-sm sm:text-base font-extrabold text-emerald-950">
+                  រក្សាល្បឿន 1 mL/h ជានិច្ច (Fixed 1 mL/h Mode)
+                </h2>
+                <p id="lbl-step4-sub" class="text-xs text-emerald-900">
+                  ម៉ាស៊ីនបង្ហូរត្រូវបានកំណត់នៅ <strong>1 mL/h</strong> ជានិច្ច ដើម្បីគណនារកបរិមាណទឹកសរុប (mL)
+                </p>
+              </div>
+            </div>
+
+            <label class="inline-flex items-center gap-2 bg-white border border-emerald-300 rounded-xl px-3 py-2 cursor-pointer select-none">
+              <input
+                id="chk-lock-1ml"
+                type="checkbox"
+                checked
+                class="w-4 h-4 accent-emerald-700"
+              />
+              <span id="lbl-lock-badge" class="text-xs font-extrabold text-emerald-900">🔒 1 mL/h ជានិច្ច</span>
+            </label>
+          </div>
+
+          <!-- Optional Custom Rate Box (Hidden while locked at 1 mL/h) -->
+          <div id="custom-rate-box" class="hidden pt-2 border-t border-emerald-200 flex items-center justify-between gap-3">
+            <label for="input-target-rate" class="text-xs font-bold text-emerald-950">
+              កំណត់ល្បឿនគោលដៅផ្សេង (Target Rate mL/h):
+            </label>
+            <div class="relative flex items-center w-36">
+              <input
+                id="input-target-rate"
+                type="number"
+                inputmode="decimal"
+                step="0.1"
+                min="0.1"
+                value="1"
+                class="w-full rounded-xl border border-emerald-500 bg-white px-3 py-2 text-base font-black text-slate-900 tabular-nums focus:outline-none"
+              />
+              <span class="absolute right-2.5 text-xs font-bold text-slate-500">mL/h</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN: កន្លែងចេញលទ្ធផល (Results Output Card) -->
+      <div class="lg:col-span-5 space-y-4 lg:sticky lg:top-20">
+        <section class="rounded-3xl bg-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <span class="inline-block text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 mb-1">
+                លទ្ធផលគណនា (RESULTS OUTPUT)
+              </span>
+              <h2 id="res-drug-heading" class="text-lg sm:text-xl font-black text-white">
+                Epinephrine (Adrenaline)
+              </h2>
+            </div>
+            <span id="res-weight-pill" class="px-3 py-1 rounded-xl bg-slate-800 text-cyan-300 text-xs sm:text-sm font-extrabold tabular-nums">
+              10 kg
+            </span>
+          </div>
+
+          <!-- OUTPUT 1: បរិមាណទឹកសរុបជាមួយថ្នាំ (Total Volume of Solution = Drug + Diluent) -->
+          <div class="rounded-2xl bg-gradient-to-br from-cyan-600 to-cyan-800 p-5 shadow-lg border border-cyan-400/30">
+            <span id="lbl-res-total-vol" class="block text-xs sm:text-sm font-extrabold text-cyan-100">
+              ១. បរិមាណទឹកសរុបជាមួយថ្នាំ (Total Volume: Drug + Diluent)
+            </span>
+            <div id="out-total-volume-ml" class="text-4xl sm:text-5xl font-black tracking-tight text-white tabular-nums mt-1.5">
+              50.0 mL
+            </div>
+            <p id="out-mixing-breakdown" class="text-xs sm:text-sm text-cyan-50 font-semibold mt-2 leading-relaxed">
+              ដាក់ថ្នាំ 3 mg + លាយទឹកសេរ៉ូម (NSS/D5W) ឱ្យគ្រប់បរិមាណសរុប 50.0 mL
+            </p>
+          </div>
+
+          <!-- OUTPUT 2: ល្បឿន ml/h (Infusion Rate = 1 mL/h) -->
+          <div class="rounded-2xl bg-emerald-600/20 border-2 border-emerald-400/70 p-4 sm:p-5 flex items-center justify-between gap-3">
+            <div>
+              <span id="lbl-res-rate" class="block text-xs sm:text-sm font-extrabold text-emerald-300">
+                ២. ល្បឿនបង្ហូរម៉ាស៊ីន (Infusion Rate)
+              </span>
+              <span id="lbl-res-rate-note" class="block text-[11px] text-emerald-100/80 mt-0.5">
+                រក្សាល្បឿន 1 mL/h ជានិច្ច
+              </span>
+            </div>
+            <div id="out-rate-ml-h" class="text-3xl sm:text-4xl font-black text-emerald-300 tabular-nums shrink-0">
+              1.0 mL/h
+            </div>
+          </div>
+
+          <!-- Syringe Volume Advisory Alert (if > 50 mL or < 5 mL) -->
+          <div id="volume-advisory-box" class="hidden rounded-xl bg-amber-500/20 border border-amber-400/60 p-3.5 text-xs text-amber-100 leading-relaxed">
+            <!-- Populated dynamically when volume > 50 mL or < 5 mL -->
+          </div>
+
+          <!-- Double-Check Clinical Breakdown Box -->
+          <div class="rounded-2xl bg-slate-800/90 border border-slate-700/80 p-4 space-y-2.5 text-xs sm:text-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">ដូសដែលកំពុងប្រើ (Ordered Dose):</span>
+              <span id="out-summary-dose" class="font-extrabold text-white tabular-nums">0.1 mcg/kg/min</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">បរិមាណថ្នាំត្រូវការក្នុង 1 ម៉ោង:</span>
+              <span id="out-summary-mg-hr" class="font-extrabold text-cyan-300 tabular-nums">0.06 mg/h (60 mcg/h)</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">កំហាប់ក្នុងសឺរ៉ាំង (Concentration):</span>
+              <span id="out-summary-conc" class="font-extrabold text-slate-200 tabular-nums">0.06 mg/mL (60 mcg/mL)</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">សឺរ៉ាំង 1 ដើមប្រើបានរយៈពេល:</span>
+              <span id="out-summary-duration" class="font-extrabold text-emerald-300 tabular-nums">50.0 ម៉ោង (hrs)</span>
+            </div>
+          </div>
+
+          <!-- Copy Mixing Order Button -->
+          <button
+            id="btn-copy-order"
+            type="button"
+            class="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-900 font-extrabold text-xs sm:text-sm shadow transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4 text-cyan-700" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span id="lbl-copy-btn">ចម្លងរូបមន្តលាយថ្នាំ (Copy Mixing Instruction)</span>
+          </button>
+        </section>
+
+        <!-- Bedside Safety & Monitoring Note for Selected Drug -->
+        <section class="rounded-2xl bg-amber-50 border border-amber-300 p-4 space-y-1.5 text-amber-950 shadow-xs">
+          <h3 class="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
+            <span>⚠️</span>
+            <span id="lbl-safety-card-title">ចំណាំតាមដានសុវត្ថិភាពលើគ្រែ (Monitoring &amp; Safety)</span>
+          </h3>
+          <p id="out-drug-monitoring" class="text-xs leading-relaxed">
+            —
+          </p>
+        </section>
+      </div>
+    </div>
+
+    <!-- Clinical Verification Disclaimer & Android/iOS Home Screen Guide -->
+    <section id="install-guide-section" class="rounded-2xl bg-white border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 leading-relaxed">
+        <strong class="text-slate-900">សេចក្តីប្រុងប្រយ័ត្នគ្លីនិក (Clinical Disclaimer):</strong>
+        កម្មវិធីនេះជួយគណនារូបមន្តលាយថ្នាំលើគ្រែដោយស្វ័យប្រវត្តិ។ សូមផ្ទៀងផ្ទាត់ដូស កំហាប់អតិបរមាដែលអនុញ្ញាតតាម Central ឬ Peripheral IV line ប្រភេទទឹកសេរ៉ូមលាយ (NSS 0.9% ឬ D5W) និងតាមដាន <strong>BP/MAP, HR/ECG, RR, SpO₂ និង Urine output</strong> តាមពិធីសារមន្ទីរពេទ្យជានិច្ច។
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+          <h4 class="font-extrabold text-slate-900">📱 របៀបដាក់លើ Android (Home Screen / APK)</h4>
+          <ol class="list-decimal list-inside space-y-1 text-slate-700">
+            <li>បើកឯកសារនេះក្នុង <strong>Google Chrome</strong> លើទូរស័ព្ទ Android។</li>
+            <li>ចុចចំណុចបី <strong>⋮</strong> ខាងលើស្តាំ រួចជ្រើស <strong>"Add to Home screen"</strong> ឬ <strong>"Install app"</strong>។</li>
+            <li>ទិន្នន័យថ្នាំដែលអ្នកបន្ថែម ឬកែដូស នឹងរក្សាទុកក្នុងទូរស័ព្ទដោយស្វ័យប្រវត្តិ។</li>
+          </ol>
+        </div>
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+          <h4 class="font-extrabold text-slate-900">🍎 របៀបដាក់លើ iOS (iPhone / iPad)</h4>
+          <ol class="list-decimal list-inside space-y-1 text-slate-700">
+            <li>បើកឯកសារនេះក្នុង <strong>Safari</strong> លើ iPhone ឬ iPad។</li>
+            <li>ចុចប៊ូតុង <strong>Share</strong> (រូបសញ្ញាព្រួញឡើងលើ) រួចចុច <strong>"Add to Home Screen"</strong>។</li>
+            <li>ចុច <strong>Add</strong> ដើម្បីប្រើជា App លើអេក្រង់ទូរស័ព្ទភ្លាមៗ។</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. DEFAULT PICU / ICU DRUG LIBRARY (1 mL/h Rule Ready)
+      // =========================================================================
+      const DEFAULT_DRUGS = [
+        {
+          id: "epinephrine",
+          nameKm: "Epinephrine (Adrenaline)",
+          nameEn: "Epinephrine (Adrenaline)",
+          defaultDose: 0.1,
+          defaultUnit: "mcg/kg/min",
+          defaultTotalMg: 3,
+          stockConcMgMl: 1,
+          refRange: "0.05 – 1.0 mcg/kg/min",
+          dosePresets: [0.05, 0.1, 0.2, 0.3, 0.5],
+          notesKm: "តាមដាន Continuous BP/MAP, ECG/HR, Perfusion/Lactate និង IV access (Central line ប្រសើរជាង; ប្រយ័ត្ន Extravasation បើប្រើ Peripheral line)។",
+          notesEn: "Continuous BP/MAP, ECG/HR, perfusion/lactate, and IV line monitoring required (central line preferred; watch extravasation)."
+        },
+        {
+          id: "norepinephrine",
+          nameKm: "Norepinephrine (Noradrenaline)",
+          nameEn: "Norepinephrine (Noradrenaline)",
+          defaultDose: 0.1,
+          defaultUnit: "mcg/kg/min",
+          defaultTotalMg: 4,
+          stockConcMgMl: 1,
+          refRange: "0.05 – 1.0 mcg/kg/min",
+          dosePresets: [0.05, 0.1, 0.2, 0.3, 0.5],
+          notesKm: "តាមដាន Continuous BP/MAP, HR, Urine output/Perfusion និងសរសៃឈាម។ ផ្ទៀងផ្ទាត់កំហាប់អតិបរមាតាមពិធីសារ PICU/ICU។",
+          notesEn: "Monitor continuous BP/MAP, HR, urine output/perfusion, and line integrity. Verify max concentration per protocol."
+        },
+        {
+          id: "dopamine",
+          nameKm: "Dopamine",
+          nameEn: "Dopamine",
+          defaultDose: 5,
+          defaultUnit: "mcg/kg/min",
+          defaultTotalMg: 150,
+          stockConcMgMl: 40,
+          refRange: "2 – 20 mcg/kg/min",
+          dosePresets: [3, 5, 7.5, 10, 15],
+          notesKm: "តាមដាន BP/MAP, ECG/HR (ប្រយ័ត្ន Tachycardia/Arrhythmia), Perfusion និង IV site។",
+          notesEn: "Monitor BP/MAP, ECG/HR (watch tachycardia/arrhythmias), perfusion, and IV site."
+        },
+        {
+          id: "dobutamine",
+          nameKm: "Dobutamine",
+          nameEn: "Dobutamine",
+          defaultDose: 5,
+          defaultUnit: "mcg/kg/min",
+          defaultTotalMg: 150,
+          stockConcMgMl: 12.5,
+          refRange: "2 – 20 mcg/kg/min",
+          dosePresets: [2.5, 5, 7.5, 10, 15],
+          notesKm: "តាមដាន BP/MAP (អាចធ្លាក់ BP បើ Hypovolemic), ECG/HR និង Cardiac output/Perfusion។",
+          notesEn: "Monitor BP/MAP (may cause vasodilation/hypotension if hypovolemic), ECG/HR, and perfusion."
+        },
+        {
+          id: "nicardipine",
+          nameKm: "Nicardipine SEIV (Pediatric)",
+          nameEn: "Nicardipine SEIV (Pediatric)",
+          defaultDose: 0.5,
+          defaultUnit: "mcg/kg/min",
+          defaultTotalMg: 10,
+          stockConcMgMl: 1,
+          refRange: "Per unit protocol (0.5–5 mcg/kg/min)",
+          dosePresets: [0.5, 1, 2, 3, 5],
+          notesKm: "ពិធីសារអង្គភាព (Per unit protocol): 10 mg/10 mL (1 mg/mL)។ តាមដាន BP/MAP និង HR ញឹកញាប់ (រៀងរាល់ 15 នាទីពេលចាប់ផ្តើម/កែដូស) ប្រយ័ត្ន Hypotension និង Reflex tachycardia។",
+          notesEn: "Per unit protocol: 10 mg/10 mL (1 mg/mL). Monitor BP/MAP and HR frequently (q15min during initiation/titration); watch hypotension and reflex tachycardia."
+        },
+        {
+          id: "midazolam",
+          nameKm: "Midazolam SEIV",
+          nameEn: "Midazolam SEIV",
+          defaultDose: 0.1,
+          defaultUnit: "mg/kg/h",
+          defaultTotalMg: 50,
+          stockConcMgMl: 5,
+          refRange: "0.05 – 0.3 mg/kg/h",
+          dosePresets: [0.05, 0.1, 0.15, 0.2, 0.3],
+          notesKm: "តាមដាន Airway, RR, SpO₂, BP/HR និង Sedation/Delirium score។ ប្រយ័ត្ន Respiratory depression និងការកកកុញថ្នាំពេលប្រើយូរ។",
+          notesEn: "Monitor airway, RR, SpO₂, BP/HR, and sedation/delirium status. Watch respiratory depression and accumulation."
+        },
+        {
+          id: "morphine",
+          nameKm: "Morphine SEIV",
+          nameEn: "Morphine SEIV",
+          defaultDose: 0.02,
+          defaultUnit: "mg/kg/h",
+          defaultTotalMg: 10,
+          stockConcMgMl: 10,
+          refRange: "0.01 – 0.04 mg/kg/h",
+          dosePresets: [0.01, 0.02, 0.03, 0.04],
+          notesKm: "តាមដាន RR, SpO₂, BP, HR, Sedation, Bowel motility និង Renal function (ប្រយ័ត្នការកកកុញ Metabolite ពេលខ្សោយតម្រងនោម)។",
+          notesEn: "Monitor RR, SpO₂, BP, HR, sedation, bowel motility, and renal function (metabolite accumulation in AKI/CKD)."
+        },
+        {
+          id: "fentanyl",
+          nameKm: "Fentanyl SEIV",
+          nameEn: "Fentanyl SEIV",
+          defaultDose: 1,
+          defaultUnit: "mcg/kg/h",
+          defaultTotalMg: 0.5,
+          stockConcMgMl: 0.05,
+          refRange: "0.5 – 3 mcg/kg/h",
+          dosePresets: [0.5, 1, 1.5, 2, 3],
+          notesKm: "ចំណាំ: 500 mcg = 0.5 mg។ តាមដាន RR, SpO₂, BP, HR និង Chest wall rigidity (បើចាក់លឿន)។",
+          notesEn: "Note: 500 mcg = 0.5 mg. Monitor RR, SpO₂, BP, HR, and chest wall rigidity if given rapidly."
+        },
+        {
+          id: "furosemide",
+          nameKm: "Furosemide (Lasilix) SEIV",
+          nameEn: "Furosemide (Lasilix) SEIV",
+          defaultDose: 0.2,
+          defaultUnit: "mg/kg/h",
+          defaultTotalMg: 100,
+          stockConcMgMl: 10,
+          refRange: "0.05 – 0.4 mg/kg/h",
+          dosePresets: [0.05, 0.1, 0.2, 0.3, 0.4],
+          notesKm: "តាមដាន Urine output, BP/MAP (ប្រយ័ត្ន Hypovolemia/Hypotension), Electrolytes (K+, Na+, Ca2+) និង Renal function។",
+          notesEn: "Monitor urine output, BP/MAP (watch hypovolemia/hypotension), electrolytes (K+, Na+, Ca2+), and renal function."
+        },
+        {
+          id: "dexmedetomidine",
+          nameKm: "Dexmedetomidine SEIV",
+          nameEn: "Dexmedetomidine SEIV",
+          defaultDose: 0.5,
+          defaultUnit: "mcg/kg/h",
+          defaultTotalMg: 0.2,
+          stockConcMgMl: 0.1,
+          refRange: "0.2 – 1.0 mcg/kg/h",
+          dosePresets: [0.2, 0.4, 0.5, 0.7, 1.0],
+          notesKm: "ចំណាំ: 200 mcg = 0.2 mg។ តាមដាន ECG/HR និង BP ជាប់លាប់ (ប្រយ័ត្ន Bradycardia និង Hypotension)។",
+          notesEn: "Note: 200 mcg = 0.2 mg. Continuous ECG/HR and BP monitoring required (watch bradycardia and hypotension)."
+        },
+        {
+          id: "ketamine",
+          nameKm: "Ketamine SEIV",
+          nameEn: "Ketamine SEIV",
+          defaultDose: 0.5,
+          defaultUnit: "mg/kg/h",
+          defaultTotalMg: 250,
+          stockConcMgMl: 50,
+          refRange: "0.2 – 1.5 mg/kg/h",
+          dosePresets: [0.2, 0.5, 0.8, 1.0, 1.5],
+          notesKm: "តាមដាន BP, HR, Airway secretions, SpO₂ និង Emergence agitation។",
+          notesEn: "Monitor BP, HR, airway secretions, SpO₂, and emergence reactions."
+        }
+      ];
+
+      const STORAGE_KEY = "picu_fixed_1mlh_calc_v4";
+
+      // =========================================================================
+      // 2. STATE MANAGEMENT
+      // =========================================================================
+      let state = {
+        lang: "km",
+        weightKg: 10,
+        selectedDrugId: DEFAULT_DRUGS[0].id,
+        doseVal: DEFAULT_DRUGS[0].defaultDose,
+        doseUnit: DEFAULT_DRUGS[0].defaultUnit,
+        totalDrugMg: DEFAULT_DRUGS[0].defaultTotalMg,
+        stockConcMgMl: DEFAULT_DRUGS[0].stockConcMgMl,
+        lock1Ml: true,
+        targetRateMlH: 1,
+        drugs: clone(DEFAULT_DRUGS)
+      };
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage errors in private mode
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved && Array.isArray(saved.drugs) && saved.drugs.length > 0) {
+            state.lang = saved.lang === "en" ? "en" : "km";
+            state.weightKg = posNum(saved.weightKg, 10);
+            state.drugs = saved.drugs;
+            const validDrug = state.drugs.find((d) => d.id === saved.selectedDrugId) || state.drugs[0];
+            state.selectedDrugId = validDrug.id;
+            state.doseVal = nonNegNum(saved.doseVal, validDrug.defaultDose);
+            state.doseUnit = saved.doseUnit || validDrug.defaultUnit;
+            state.totalDrugMg = posNum(saved.totalDrugMg, validDrug.defaultTotalMg);
+            state.stockConcMgMl = nonNegNum(saved.stockConcMgMl, validDrug.stockConcMgMl);
+            state.lock1Ml = saved.lock1Ml !== false;
+            state.targetRateMlH = state.lock1Ml ? 1 : posNum(saved.targetRateMlH, 1);
+          }
+        } catch (e) {
+          // Use defaults on parse error
+        }
+      }
+
+      function posNum(v, fallback) {
+        const n = Number(v);
+        return Number.isFinite(n) && n > 0 ? n : fallback;
+      }
+
+      function nonNegNum(v, fallback) {
+        const n = Number(v);
+        return Number.isFinite(n) && n >= 0 ? n : fallback;
+      }
+
+      function getCurrentDrug() {
+        return state.drugs.find((d) => d.id === state.selectedDrugId) || state.drugs[0];
+      }
+
+      function showToast(msg) {
+        const banner = document.getElementById("toast-banner");
+        const text = document.getElementById("toast-text");
+        if (!banner || !text) return;
+        text.textContent = msg;
+        banner.classList.remove("hidden");
+      }
+
+      function hideToast() {
+        const banner = document.getElementById("toast-banner");
+        if (banner) banner.classList.add("hidden");
+      }
+
+      // =========================================================================
+      // 3. CORE CLINICAL MATH (FIXED 1 mL/h RULE)
+      // =========================================================================
+      function computeInfusion() {
+        const w = posNum(state.weightKg, 1);
+        const dose = nonNegNum(state.doseVal, 0);
+        const totalMg = posNum(state.totalDrugMg, 1);
+        const rateMlH = state.lock1Ml ? 1 : posNum(state.targetRateMlH, 1);
+        const stockConc = nonNegNum(state.stockConcMgMl, 0);
+
+        // 1. Convert ordered dose into mg/h needed for the patient
+        let mgPerHour = 0;
+        switch (state.doseUnit) {
+          case "mcg/kg/min":
+            mgPerHour = (dose * w * 60) / 1000;
+            break;
+          case "mcg/kg/h":
+            mgPerHour = (dose * w) / 1000;
+            break;
+          case "mg/kg/h":
+            mgPerHour = dose * w;
+            break;
+          case "mg/kg/min":
+            mgPerHour = dose * w * 60;
+            break;
+          case "mcg/min":
+            mgPerHour = (dose * 60) / 1000;
+            break;
+          case "mg/h":
+            mgPerHour = dose;
+            break;
+          default:
+            mgPerHour = (dose * w * 60) / 1000;
+        }
+
+        // 2. Required concentration (mg/mL) so that `rateMlH` (default 1 mL/h) delivers `mgPerHour`
+        // Concentration (mg/mL) = mgPerHour / rateMlH
+        const reqConcMgMl = rateMlH > 0 ? mgPerHour / rateMlH : 0;
+
+        // 3. Total solution volume (mL) = totalMg / reqConcMgMl = (totalMg * rateMlH) / mgPerHour
+        const totalVolumeMl = reqConcMgMl > 0 ? totalMg / reqConcMgMl : 0;
+
+        // 4. Stock drug volume (mL) & Diluent (NSS/D5W) volume (mL)
+        const drugStockMl = stockConc > 0 ? totalMg / stockConc : null;
+        const diluentMl = drugStockMl !== null ? Math.max(0, totalVolumeMl - drugStockMl) : null;
+
+        // 5. Duration one syringe lasts at `rateMlH`
+        const durationHours = rateMlH > 0 && totalVolumeMl > 0 ? totalVolumeMl / rateMlH : 0;
+
+        return {
+          w,
+          dose,
+          totalMg,
+          rateMlH,
+          mgPerHour,
+          mcgPerHour: mgPerHour * 1000,
+          reqConcMgMl,
+          reqConcMcgMl: reqConcMgMl * 1000,
+          totalVolumeMl,
+          drugStockMl,
+          diluentMl,
+          durationHours
+        };
+      }
+
+      function fmt(n, decimals = 2) {
+        if (!Number.isFinite(n)) return "0";
+        if (Math.abs(n) >= 1000) return n.toFixed(1);
+        if (Math.abs(n) >= 100) return n.toFixed(1);
+        if (Math.abs(n) >= 10) return n.toFixed(Math.min(decimals, 2));
+        if (Math.abs(n) >= 0.1) return n.toFixed(Math.min(decimals, 3));
+        return n.toFixed(Math.min(decimals, 4));
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // =========================================================================
+      // 4. RENDER UI
+      // =========================================================================
+      function renderAll() {
+        const isKm = state.lang === "km";
+        document.documentElement.lang = isKm ? "km" : "en";
+        const drug = getCurrentDrug();
+        const calc = computeInfusion();
+
+        // Header & Section Labels
+        document.getElementById("app-subtitle").textContent = isKm
+          ? "គណនាបរិមាណទឹកសរុបជាមួយថ្នាំ (mL) ដោយរក្សាល្បឿន 1 mL/h ជានិច្ច"
+          : "Calculate Total Solution Volume (mL) while keeping Infusion Rate at 1 mL/h";
+
+        document.getElementById("lbl-install-nav").textContent = isKm ? "ដំឡើង App (APK/iOS)" : "Install App";
+        document.getElementById("lbl-reset-nav").textContent = isKm ? "កំណត់ដើម" : "Reset";
+
+        document.getElementById("lbl-weight-title").textContent = isKm
+          ? "ទម្ងន់អ្នកជំងឺ (Patient Weight — kg)"
+          : "Patient Weight (kg)";
+        document.getElementById("lbl-weight-sub").textContent = isKm
+          ? "បញ្ចូលទម្ងន់ (kg) ដើម្បីគណនាដោយស្វ័យប្រវត្តិ"
+          : "Enter patient weight (kg) to auto-calculate";
+        document.getElementById("lbl-quick-weight").textContent = isKm
+          ? "ជ្រើសរើសទម្ងន់រហ័ស (Quick Weight Presets):"
+          : "Quick Weight Presets:";
+
+        document.getElementById("lbl-step1-title").textContent = isKm
+          ? "ជ្រើសរើសប្រភេទថ្នាំ (Select Drug Type)"
+          : "Select Drug Type";
+        document.getElementById("lbl-step1-sub").textContent = isKm
+          ? "ជ្រើសរើសពីបញ្ជីថ្នាំ ឬបន្ថែមឈ្មោះថ្នាំថ្មីរបស់អ្នក"
+          : "Choose a drug or add a custom drug";
+        document.getElementById("lbl-add-drug").textContent = isKm ? "បន្ថែមថ្នាំថ្មី" : "Add Drug";
+
+        document.getElementById("lbl-step2-title").textContent = isKm
+          ? "ជ្រើសរើស Dose ថ្នាំ (microg/kg/min ឬ mg/kg/h ...)"
+          : "Select Drug Dose (microg/kg/min or mg/kg/h ...)";
+        document.getElementById("lbl-step2-sub").textContent = isKm
+          ? "បញ្ចូលកម្រិតដូស និងជ្រើសរើសឯកតាដូសតាមវេជ្ជបញ្ជា"
+          : "Enter dose value and choose dose unit";
+
+        document.getElementById("lbl-step3-title").textContent = isKm
+          ? "ជ្រើសរើសដាក់បរិមាណ mg ថ្នាំសរុប (Total Drug Amount in mg)"
+          : "Select Total Drug Amount (mg)";
+        document.getElementById("lbl-step3-sub").textContent = isKm
+          ? "ចុចជ្រើសរើសចំនួន mg ថ្នាំដែលចង់ដាក់លាយ ឬវាយបញ្ចូលតម្លៃ mg ផ្ទាល់"
+          : "Tap a preset mg amount or enter custom mg";
+
+        document.getElementById("lbl-step4-title").textContent = isKm
+          ? "រក្សាល្បឿន 1 mL/h ជានិច្ច (Fixed 1 mL/h Mode)"
+          : "Keep Infusion Rate at 1 mL/h Always";
+        document.getElementById("lbl-step4-sub").innerHTML = isKm
+          ? 'ម៉ាស៊ីនបង្ហូរត្រូវបានកំណត់នៅ <strong>1 mL/h</strong> ជានិច្ច ដើម្បីគណនារកបរិមាណទឹកសរុប (mL)'
+          : 'Infusion pump rate is kept at <strong>1 mL/h</strong> to calculate total solution volume (mL)';
+
+        document.getElementById("lbl-lock-badge").textContent = state.lock1Ml
+          ? (isKm ? "🔒 1 mL/h ជានិច្ច" : "🔒 Locked 1 mL/h")
+          : (isKm ? "🔓 កែល្បឿនផ្ទាល់" : "🔓 Custom Rate");
+
+        // Highlight active weight preset
+        document.querySelectorAll(".w-preset-btn").forEach((btn) => {
+          const bw = Number(btn.getAttribute("data-w"));
+          if (Math.abs(bw - state.weightKg) < 0.001) {
+            btn.className = "w-preset-btn py-2.5 rounded-xl bg-cyan-700 text-white text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer";
+          } else {
+            btn.className = "w-preset-btn py-2.5 rounded-xl bg-slate-100 hover:bg-cyan-100 text-slate-800 hover:text-cyan-950 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer";
+          }
+        });
+
+        // Populate Drug Select Dropdown & Quick Pills
+        const drugSelect = document.getElementById("select-drug-type");
+        drugSelect.innerHTML = "";
+        state.drugs.forEach((d) => {
+          const opt = document.createElement("option");
+          opt.value = d.id;
+          opt.textContent = isKm ? d.nameKm : d.nameEn;
+          if (d.id === state.selectedDrugId) opt.selected = true;
+          drugSelect.appendChild(opt);
+        });
+
+        const pillsWrap = document.getElementById("quick-drug-pills");
+        pillsWrap.innerHTML = "";
+        state.drugs.forEach((d) => {
+          const isAct = d.id === state.selectedDrugId;
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.textContent = isKm ? d.nameKm : d.nameEn;
+          pill.className = isAct
+            ? "px-3 py-1.5 rounded-xl bg-cyan-700 text-white text-xs font-extrabold shadow-xs cursor-pointer"
+            : "px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer";
+          pill.addEventListener("click", () => selectDrugById(d.id));
+          pillsWrap.appendChild(pill);
+        });
+
+        document.getElementById("lbl-edit-drug").textContent = isKm ? "កែថ្នាំនេះ" : "Edit Drug";
+
+        // Step 2: Dose inputs & presets
+        const doseInput = document.getElementById("input-dose-val");
+        if (document.activeElement !== doseInput) {
+          doseInput.value = state.doseVal;
+        }
+        document.getElementById("select-dose-unit").value = state.doseUnit;
+        document.getElementById("badge-dose-ref").textContent = `Ref: ${drug.refRange || "Per protocol"}`;
+
+        const dosePresetRow = document.getElementById("dose-preset-row");
+        dosePresetRow.innerHTML = "";
+        const presets = Array.isArray(drug.dosePresets) ? drug.dosePresets : [];
+        if (presets.length > 0) {
+          const lbl = document.createElement("span");
+          lbl.className = "text-[11px] font-bold text-slate-500 mr-1";
+          lbl.textContent = isKm ? "ដូសរហ័ស:" : "Presets:";
+          dosePresetRow.appendChild(lbl);
+
+          presets.forEach((pVal) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            const active = Math.abs(pVal - state.doseVal) < 0.00001;
+            btn.textContent = `${pVal} ${state.doseUnit}`;
+            btn.className = active
+              ? "px-2.5 py-1 rounded-lg bg-cyan-700 text-white text-xs font-extrabold tabular-nums cursor-pointer"
+              : "px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-cyan-100 text-slate-800 text-xs font-bold tabular-nums transition cursor-pointer";
+            btn.addEventListener("click", () => {
+              state.doseVal = pVal;
+              doseInput.value = pVal;
+              saveState();
+              renderAll();
+            });
+            dosePresetRow.appendChild(btn);
+          });
+        }
+
+        // Step 3: Total mg inputs & presets
+        const mgInput = document.getElementById("input-total-mg");
+        if (document.activeElement !== mgInput) {
+          mgInput.value = state.totalDrugMg;
+        }
+        const stockInput = document.getElementById("input-stock-conc");
+        if (document.activeElement !== stockInput) {
+          stockInput.value = state.stockConcMgMl || "";
+        }
+
+        document.getElementById("badge-mg-to-mcg").textContent =
+          `= ${(state.totalDrugMg * 1000).toLocaleString()} mcg`;
+
+        document.querySelectorAll(".mg-preset-btn").forEach((btn) => {
+          const mVal = Number(btn.getAttribute("data-mg"));
+          if (Math.abs(mVal - state.totalDrugMg) < 0.0001) {
+            btn.className = "mg-preset-btn py-2 rounded-xl bg-cyan-700 text-white text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer";
+          } else {
+            btn.className = "mg-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-cyan-600 hover:text-white text-slate-800 text-xs sm:text-sm font-extrabold tabular-nums transition cursor-pointer";
+          }
+        });
+
+        // Step 4: Lock 1 mL/h UI
+        document.getElementById("chk-lock-1ml").checked = state.lock1Ml;
+        const customRateBox = document.getElementById("custom-rate-box");
+        if (state.lock1Ml) {
+          customRateBox.classList.add("hidden");
+        } else {
+          customRateBox.classList.remove("hidden");
+          const rInput = document.getElementById("input-target-rate");
+          if (document.activeElement !== rInput) {
+            rInput.value = state.targetRateMlH;
+          }
+        }
+
+        // =====================================================================
+        // RIGHT COLUMN OUTPUTS
+        // =====================================================================
+        const drugTitle = isKm ? drug.nameKm : drug.nameEn;
+        document.getElementById("res-drug-heading").textContent = drugTitle;
+        document.getElementById("res-weight-pill").textContent = `${fmt(calc.w, 2)} kg`;
+
+        document.getElementById("lbl-res-total-vol").textContent = isKm
+          ? "១. បរិមាណទឹកសរុបជាមួយថ្នាំ (Total Volume: Drug + Diluent)"
+          : "1. Total Solution Volume (Drug + Diluent)";
+
+        document.getElementById("lbl-res-rate").textContent = isKm
+          ? "២. ល្បឿនបង្ហូរម៉ាស៊ីន (Infusion Rate)"
+          : "2. Infusion Pump Rate (mL/h)";
+
+        document.getElementById("lbl-res-rate-note").textContent = state.lock1Ml
+          ? (isKm ? "រក្សាល្បឿន 1 mL/h ជានិច្ច" : "Fixed at 1 mL/h")
+          : (isKm ? "ល្បឿនកំណត់ផ្ទាល់" : "Custom target rate");
+
+        if (calc.totalVolumeMl > 0 && Number.isFinite(calc.totalVolumeMl)) {
+          document.getElementById("out-total-volume-ml").textContent = `${fmt(calc.totalVolumeMl, 2)} mL`;
+          if (calc.drugStockMl !== null && calc.drugStockMl > 0) {
+            if (calc.drugStockMl > calc.totalVolumeMl) {
+              document.getElementById("out-mixing-breakdown").textContent = isKm
+                ? `⚠️ មាឌថ្នាំដើម (${fmt(calc.drugStockMl, 2)} mL) ធំជាងបរិមាណទឹកសរុប (${fmt(calc.totalVolumeMl, 2)} mL) — សូមបន្ថយ mg ថ្នាំសរុប`
+                : `⚠️ Stock drug volume (${fmt(calc.drugStockMl, 2)} mL) exceeds total volume (${fmt(calc.totalVolumeMl, 2)} mL) — reduce total mg`;
+            } else {
+              document.getElementById("out-mixing-breakdown").textContent = isKm
+                ? `បឺតថ្នាំ ${fmt(calc.totalMg, 3)} mg (${fmt(calc.drugStockMl, 2)} mL) + ថែមទឹកសេរ៉ូម (${fmt(calc.diluentMl, 2)} mL) ឱ្យបានសរុប ${fmt(calc.totalVolumeMl, 2)} mL`
+                : `Draw ${fmt(calc.totalMg, 3)} mg (${fmt(calc.drugStockMl, 2)} mL) + Diluent (${fmt(calc.diluentMl, 2)} mL) = Total ${fmt(calc.totalVolumeMl, 2)} mL`;
+            }
+          } else {
+            document.getElementById("out-mixing-breakdown").textContent = isKm
+              ? `ដាក់ថ្នាំ ${fmt(calc.totalMg, 3)} mg + លាយទឹកសេរ៉ូម (NSS/D5W) ឱ្យគ្រប់បរិមាណសរុប ${fmt(calc.totalVolumeMl, 2)} mL`
+              : `Mix ${fmt(calc.totalMg, 3)} mg + Diluent (NSS/D5W) up to ${fmt(calc.totalVolumeMl, 2)} mL total`;
+          }
+        } else {
+          document.getElementById("out-total-volume-ml").textContent = "0.0 mL";
+          document.getElementById("out-mixing-breakdown").textContent = isKm
+            ? "សូមបញ្ចូលកម្រិត Dose ធំជាង 0 ដើម្បីគណនា"
+            : "Enter a dose greater than 0 to calculate";
+        }
+
+        document.getElementById("out-rate-ml-h").textContent = `${fmt(calc.rateMlH, 1)} mL/h`;
+
+        // Advisory alert if volume > 50 mL or < 5 mL
+        const advBox = document.getElementById("volume-advisory-box");
+        if (calc.totalVolumeMl > 50) {
+          advBox.classList.remove("hidden");
+          advBox.textContent = isKm
+            ? `💡 ចំណាំ៖ បរិមាណទឹកសរុប (${fmt(calc.totalVolumeMl, 1)} mL) លើសពីសឺរ៉ាំង 50 mL — អ្នកអាចបន្ថយបរិមាណ mg ថ្នាំសរុប (ឧ. ពាក់កណ្តាល) ដើម្បីឱ្យល្មមចូលសឺរ៉ាំង 50 mL ដោយនៅរក្សាល្បឿន 1 mL/h ដដែល!`
+            : `💡 Tip: Total volume (${fmt(calc.totalVolumeMl, 1)} mL) exceeds a 50 mL syringe — reduce Total mg to fit a 50 mL syringe while keeping 1 mL/h!`;
+        } else if (calc.totalVolumeMl > 0 && calc.totalVolumeMl < 5) {
+          advBox.classList.remove("hidden");
+          advBox.textContent = isKm
+            ? `💡 ចំណាំ៖ បរិមាណទឹកសរុប (${fmt(calc.totalVolumeMl, 2)} mL) តិចខ្លាំង — អ្នកអាចដំឡើងបរិមាណ mg ថ្នាំសរុប ដើម្បីឱ្យងាយស្រួលលាយក្នុងសឺរ៉ាំង 20 mL ឬ 50 mL ដោយនៅរក្សាល្បឿន 1 mL/h ដដែល!`
+            : `💡 Tip: Total volume (${fmt(calc.totalVolumeMl, 2)} mL) is very small — increase Total mg to prepare an easier 20–50 mL syringe at 1 mL/h!`;
+        } else {
+          advBox.classList.add("hidden");
+        }
+
+        // Summary Rows
+        document.getElementById("out-summary-dose").textContent = `${fmt(calc.dose, 4)} ${state.doseUnit}`;
+        document.getElementById("out-summary-mg-hr").textContent = `${fmt(calc.mgPerHour, 4)} mg/h (${fmt(calc.mcgPerHour, 1)} mcg/h)`;
+        document.getElementById("out-summary-conc").textContent = `${fmt(calc.reqConcMgMl, 4)} mg/mL (${fmt(calc.reqConcMcgMl, 1)} mcg/mL)`;
+        document.getElementById("out-summary-duration").textContent = isKm
+          ? `${fmt(calc.durationHours, 1)} ម៉ោង (hrs)`
+          : `${fmt(calc.durationHours, 1)} hrs`;
+
+        document.getElementById("out-drug-monitoring").textContent = isKm ? drug.notesKm : drug.notesEn;
+      }
+
+      function selectDrugById(id) {
+        const found = state.drugs.find((d) => d.id === id);
+        if (!found) return;
+        state.selectedDrugId = found.id;
+        state.doseVal = found.defaultDose;
+        state.doseUnit = found.defaultUnit;
+        state.totalDrugMg = found.defaultTotalMg;
+        state.stockConcMgMl = found.stockConcMgMl || 0;
+        saveState();
+        renderAll();
+      }
+
+      // =========================================================================
+      // 5. EVENT HANDLERS
+      // =========================================================================
+      function bindEvents() {
+        const wInput = document.getElementById("input-weight-kg");
+        wInput.addEventListener("input", () => {
+          const val = Number(wInput.value);
+          if (Number.isFinite(val) && val > 0) {
+            state.weightKg = val;
+            saveState();
+            renderAll();
+          }
+        });
+
+        document.querySelectorAll(".w-preset-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const w = Number(btn.getAttribute("data-w"));
+            if (Number.isFinite(w) && w > 0) {
+              state.weightKg = w;
+              wInput.value = w;
+              saveState();
+              renderAll();
+            }
+          });
+        });
+
+        document.getElementById("select-drug-type").addEventListener("change", (e) => {
+          selectDrugById(e.target.value);
+        });
+
+        const doseInput = document.getElementById("input-dose-val");
+        doseInput.addEventListener("input", () => {
+          const v = Number(doseInput.value);
+          if (Number.isFinite(v) && v >= 0) {
+            state.doseVal = v;
+            saveState();
+            renderAll();
+          }
+        });
+
+        document.getElementById("select-dose-unit").addEventListener("change", (e) => {
+          state.doseUnit = e.target.value;
+          saveState();
+          renderAll();
+        });
+
+        document.getElementById("btn-dose-down").addEventListener("click", () => {
+          const step = state.doseVal < 0.05 ? 0.005 : state.doseVal < 0.5 ? 0.02 : state.doseVal < 2 ? 0.1 : 0.5;
+          state.doseVal = Math.max(0, Number((state.doseVal - step).toPrecision(6)));
+          doseInput.value = state.doseVal;
+          saveState();
+          renderAll();
+        });
+
+        document.getElementById("btn-dose-up").addEventListener("click", () => {
+          const step = state.doseVal < 0.05 ? 0.005 : state.doseVal < 0.5 ? 0.02 : state.doseVal < 2 ? 0.1 : 0.5;
+          state.doseVal = Number((state.doseVal + step).toPrecision(6));
+          doseInput.value = state.doseVal;
+          saveState();
+          renderAll();
+        });
+
+        // Mg presets
+        document.querySelectorAll(".mg-preset-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const m = Number(btn.getAttribute("data-mg"));
+            if (Number.isFinite(m) && m > 0) {
+              state.totalDrugMg = m;
+              document.getElementById("input-total-mg").value = m;
+              saveState();
+              renderAll();
+            }
+          });
+        });
+
+        const mgInput = document.getElementById("input-total-mg");
+        mgInput.addEventListener("input", () => {
+          const m = Number(mgInput.value);
+          if (Number.isFinite(m) && m > 0) {
+            state.totalDrugMg = m;
+            saveState();
+            renderAll();
+          }
+        });
+
+        const stockInput = document.getElementById("input-stock-conc");
+        stockInput.addEventListener("input", () => {
+          const c = Number(stockInput.value);
+          state.stockConcMgMl = Number.isFinite(c) && c >= 0 ? c : 0;
+          saveState();
+          renderAll();
+        });
+
+        // Lock 1 mL/h toggle
+        const chkLock = document.getElementById("chk-lock-1ml");
+        chkLock.addEventListener("change", () => {
+          state.lock1Ml = chkLock.checked;
+          if (state.lock1Ml) {
+            state.targetRateMlH = 1;
+          }
+          saveState();
+          renderAll();
+        });
+
+        const rateInput = document.getElementById("input-target-rate");
+        rateInput.addEventListener("input", () => {
+          const r = Number(rateInput.value);
+          if (Number.isFinite(r) && r > 0) {
+            state.targetRateMlH = r;
+            saveState();
+            renderAll();
+          }
+        });
+
+        // Add / Edit drug form
+        const addForm = document.getElementById("form-add-drug");
+        const editIdInput = document.getElementById("edit-drug-id");
+        const formModeTitle = document.getElementById("form-drug-mode-title");
+        const formSubmitBtn = document.getElementById("btn-form-submit-drug");
+        const formDeleteBtn = document.getElementById("btn-form-delete-drug");
+
+        function openAddDrugForm() {
+          const isKm = state.lang === "km";
+          editIdInput.value = "";
+          formModeTitle.textContent = isKm
+            ? "បន្ថែមប្រភេទថ្នាំថ្មី (Add Custom Drug)"
+            : "Add New Drug";
+          formSubmitBtn.textContent = isKm ? "រក្សាទុកថ្នាំថ្មី (Save Drug)" : "Save New Drug";
+          formDeleteBtn.classList.add("hidden");
+          document.getElementById("new-drug-name").value = "";
+          document.getElementById("new-drug-unit").value = "mcg/kg/min";
+          document.getElementById("new-drug-dose").value = "0.1";
+          document.getElementById("new-drug-mg").value = "10";
+          document.getElementById("new-drug-ref").value = "Per unit protocol";
+          addForm.classList.remove("hidden");
+        }
+
+        function openEditCurrentDrugForm() {
+          const isKm = state.lang === "km";
+          const d = getCurrentDrug();
+          if (!d) return;
+          editIdInput.value = d.id;
+          formModeTitle.textContent = isKm
+            ? `កែប្រែព័ត៌មានថ្នាំ៖ ${d.nameKm}`
+            : `Edit Drug: ${d.nameEn}`;
+          formSubmitBtn.textContent = isKm ? "រក្សាទុកការកែប្រែ (Update Drug)" : "Update Drug";
+          if (state.drugs.length > 1) {
+            formDeleteBtn.classList.remove("hidden");
+          } else {
+            formDeleteBtn.classList.add("hidden");
+          }
+          document.getElementById("new-drug-name").value = isKm ? d.nameKm : d.nameEn;
+          document.getElementById("new-drug-unit").value = d.defaultUnit;
+          document.getElementById("new-drug-dose").value = d.defaultDose;
+          document.getElementById("new-drug-mg").value = d.defaultTotalMg;
+          document.getElementById("new-drug-ref").value = d.refRange || "Per unit protocol";
+          addForm.classList.remove("hidden");
+        }
+
+        function deleteCurrentSelectedDrug() {
+          const d = getCurrentDrug();
+          if (!d) return;
+          if (state.drugs.length <= 1) {
+            showToast(state.lang === "km" ? "មិនអាចលុបបានទេ — ត្រូវរក្សាទុកថ្នាំយ៉ាងតិច ១ ក្នុងបញ្ជី។" : "Cannot delete the last remaining drug.");
+            return;
+          }
+          const deletedName = state.lang === "km" ? d.nameKm : d.nameEn;
+          state.drugs = state.drugs.filter((item) => item.id !== d.id);
+          addForm.classList.add("hidden");
+          selectDrugById(state.drugs[0].id);
+          showToast(state.lang === "km" ? `បានលុបថ្នាំ "${deletedName}" រួចរាល់ (ចុច "កំណត់ដើម" បើចង់ទាញថ្នាំដើមមកវិញ)។` : `Deleted "${deletedName}".`);
+        }
+
+        document.getElementById("btn-open-add-drug").addEventListener("click", () => {
+          if (!addForm.classList.contains("hidden") && editIdInput.value === "") {
+            addForm.classList.add("hidden");
+          } else {
+            openAddDrugForm();
+          }
+        });
+
+        document.getElementById("btn-open-edit-drug").addEventListener("click", () => {
+          if (!addForm.classList.contains("hidden") && editIdInput.value !== "") {
+            addForm.classList.add("hidden");
+          } else {
+            openEditCurrentDrugForm();
+          }
+        });
+
+        document.getElementById("btn-close-add-drug").addEventListener("click", () => {
+          addForm.classList.add("hidden");
+        });
+
+        addForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const editingId = editIdInput.value.trim();
+          const name = document.getElementById("new-drug-name").value.trim();
+          const unit = document.getElementById("new-drug-unit").value;
+          const dose = Number(document.getElementById("new-drug-dose").value);
+          const mg = Number(document.getElementById("new-drug-mg").value);
+          const refInputVal = document.getElementById("new-drug-ref").value.trim();
+          const refText = refInputVal ? refInputVal : "Per unit protocol";
+
+          if (!name || !Number.isFinite(dose) || dose <= 0 || !Number.isFinite(mg) || mg <= 0) {
+            showToast(state.lang === "km" ? "សូមបញ្ចូលឈ្មោះថ្នាំ ដូស និង mg ឱ្យបានត្រឹមត្រូវ។" : "Please enter valid drug details.");
+            return;
+          }
+
+          if (editingId) {
+            const idx = state.drugs.findIndex((item) => item.id === editingId);
+            if (idx !== -1) {
+              const existing = state.drugs[idx];
+              const updatedPresets = Array.isArray(existing.dosePresets) && existing.dosePresets.includes(dose)
+                ? existing.dosePresets
+                : [dose, ...(Array.isArray(existing.dosePresets) ? existing.dosePresets.filter((p) => p !== existing.defaultDose) : [])];
+              state.drugs[idx] = {
+                ...existing,
+                nameKm: name,
+                nameEn: name,
+                defaultDose: dose,
+                defaultUnit: unit,
+                defaultTotalMg: mg,
+                refRange: refText,
+                dosePresets: updatedPresets
+              };
+              selectDrugById(editingId);
+              addForm.classList.add("hidden");
+              showToast(state.lang === "km" ? `បានកែប្រែថ្នាំ "${name}" រួចរាល់!` : `Updated "${name}".`);
+              return;
+            }
+          }
+
+          const newId = "custom_" + Date.now();
+          const newDrug = {
+            id: newId,
+            nameKm: name,
+            nameEn: name,
+            defaultDose: dose,
+            defaultUnit: unit,
+            defaultTotalMg: mg,
+            stockConcMgMl: 0,
+            refRange: refText,
+            dosePresets: [dose],
+            isCustom: true,
+            notesKm: `Ref: ${refText} — ថ្នាំបន្ថែមផ្ទាល់។ សូមផ្ទៀងផ្ទាត់ដូស និងតាមដាន BP, HR, RR, SpO₂ តាមពិធីសារមន្ទីរពេទ្យ។`,
+            notesEn: `Ref: ${refText} — Custom drug. Verify dose and vital signs per hospital protocol.`
+          };
+
+          state.drugs.push(newDrug);
+          selectDrugById(newId);
+          addForm.reset();
+          addForm.classList.add("hidden");
+          showToast(state.lang === "km" ? `បានបន្ថែមថ្នាំ "${name}" រួចរាល់!` : `Added "${name}".`);
+        });
+
+        formDeleteBtn.addEventListener("click", deleteCurrentSelectedDrug);
+
+        // Copy mixing order using execCommand fallback for iFrame safety
+        document.getElementById("btn-copy-order").addEventListener("click", () => {
+          const drug = getCurrentDrug();
+          const calc = computeInfusion();
+          const name = state.lang === "km" ? drug.nameKm : drug.nameEn;
+          const summaryText =
+            `[SEIV Order] ${name} | Wt: ${fmt(calc.w, 2)} kg | Dose: ${fmt(calc.dose, 4)} ${state.doseUnit} ` +
+            `| Mix: ${fmt(calc.totalMg, 3)} mg + Diluent up to ${fmt(calc.totalVolumeMl, 2)} mL total ` +
+            `| Rate: ${fmt(calc.rateMlH, 1)} mL/h`;
+
+          const ta = document.createElement("textarea");
+          ta.value = summaryText;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand("copy");
+            showToast(
+              state.lang === "km"
+                ? `បានចម្លងរូបមន្ត៖ ${summaryText}`
+                : `Copied: ${summaryText}`
+            );
+          } catch (err) {
+            showToast(summaryText);
+          }
+          document.body.removeChild(ta);
+        });
+
+        // Language toggle
+        document.getElementById("btn-lang-toggle").addEventListener("click", () => {
+          state.lang = state.lang === "km" ? "en" : "km";
+          saveState();
+          renderAll();
+        });
+
+        // Scroll to install guide
+        document.getElementById("btn-install-scroll").addEventListener("click", () => {
+          document.getElementById("install-guide-section").scrollIntoView({ behavior: "smooth" });
+        });
+
+        // Reset defaults
+        document.getElementById("btn-reset-all").addEventListener("click", () => {
+          state.weightKg = 10;
+          state.drugs = clone(DEFAULT_DRUGS);
+          state.lock1Ml = true;
+          state.targetRateMlH = 1;
+          selectDrugById(state.drugs[0].id);
+          wInput.value = 10;
+          showToast(state.lang === "km" ? "បានកំណត់តម្លៃដើមឡើងវិញ។" : "Reset to defaults.");
+        });
+
+        document.getElementById("btn-toast-close").addEventListener("click", hideToast);
+      }
+
+      // =========================================================================
+      // 6. BOOTSTRAP
+      // =========================================================================
+      loadState();
+      document.getElementById("input-weight-kg").value = state.weightKg;
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
